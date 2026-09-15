@@ -621,7 +621,7 @@ export function CompatibilityManager({ productId, onClose }: CompatibilityManage
           ) : (
             <Card className="shadow-xl" style={{ backgroundColor: "#1f2937", borderColor: "#374151" }}>
               <CardContent className="p-4 text-sm text-gray-400">
-                Paste import is available when you open Compatibility Manager from a product form.
+                HTML accordion paste import is available when you open Compatibility Manager from a product form.
               </CardContent>
             </Card>
           )}

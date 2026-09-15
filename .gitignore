@@ -25,3 +25,10 @@ yarn-error.log*
 # typescript
 *.tsbuildinfo
 next-env.d.ts
+# blob migration secrets/logs
+scripts/.new-blob-token.txt
+scripts/.old-blob-token.txt
+scripts/.blob-*.json
+scripts/.project-env.json
+scripts/blob-migration-mapping.json
+scripts/blob-migration-progress.json

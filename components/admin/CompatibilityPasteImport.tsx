@@ -17,10 +17,8 @@ import {
   Upload,
 } from "lucide-react"
 import { adminFetch } from "@/lib/admin-fetch"
-import {
-  parseCompatibilityPaste,
-  type CompatibilityPasteRow,
-} from "@/lib/compatibility-paste-parser"
+import { parseCompatibilityHtml } from "@/lib/compatibility-html-parser"
+import type { CompatibilityPasteRow } from "@/lib/compatibility-paste-parser"
 
 interface CompatibilityPasteImportProps {
   productId: number
@@ -28,10 +26,15 @@ interface CompatibilityPasteImportProps {
 }
 
 export function CompatibilityPasteImport({ productId, onImported }: CompatibilityPasteImportProps) {
-  const [rawText, setRawText] = useState("")
+  const [html, setHtml] = useState("")
   const [rows, setRows] = useState<CompatibilityPasteRow[]>([])
-  const [softWarning, setSoftWarning] = useState<string | null>(null)
   const [parsed, setParsed] = useState(false)
+  const [parseMeta, setParseMeta] = useState<{
+    rawCount: number
+    duplicateCount: number
+    brandCount: number
+    sectionCount: number
+  } | null>(null)
   const [importing, setImporting] = useState(false)
   const [importSummary, setImportSummary] = useState<string | null>(null)
   const [error, setError] = useState<string | null>(null)
@@ -51,16 +54,28 @@ export function CompatibilityPasteImport({ productId, onImported }: Compatibilit
   const handleParse = () => {
     setError(null)
     setImportSummary(null)
-    if (!rawText.trim()) {
-      setError("Paste compatibility text first")
+    if (!html.trim()) {
+      setError("Paste the accordion HTML first (copy #ngb-accordion-item-*-collapse or .accordion-body)")
       setRows([])
       setParsed(false)
+      setParseMeta(null)
       return
     }
-    const result = parseCompatibilityPaste(rawText)
+
+    const result = parseCompatibilityHtml(html)
     setRows(result.rows)
-    setSoftWarning(result.softWarning)
+    setParseMeta({
+      rawCount: result.rawCount,
+      duplicateCount: result.duplicateCount,
+      brandCount: result.brandCount,
+      sectionCount: result.sectionCount,
+    })
     setParsed(true)
+    if (result.rows.length === 0) {
+      setError(
+        "No vehicles found. Make sure you pasted the accordion HTML with <h4> brand blocks and <a> links.",
+      )
+    }
   }
 
   const updateRow = (id: string, patch: Partial<CompatibilityPasteRow>) => {
@@ -132,18 +147,20 @@ export function CompatibilityPasteImport({ productId, onImported }: Compatibilit
           Paste Compatibility List
         </CardTitle>
         <p className="text-gray-400 text-sm mt-2">
-          Paste brand / model / engine text, review the preview table, then import onto this product.
-          Prefer one brand (or one brand section) at a time for best results.
+          On the source site, open DevTools → select{" "}
+          <code className="text-orange-300">#ngb-accordion-item-*-collapse</code> or{" "}
+          <code className="text-orange-300">.accordion-body</code> → Copy outerHTML → paste below.
+          Review the preview, then import onto this product.
         </p>
       </CardHeader>
       <CardContent className="space-y-4">
         <div className="space-y-2">
-          <Label className="text-gray-300">Compatibility text</Label>
+          <Label className="text-gray-300">Accordion HTML</Label>
           <Textarea
-            value={rawText}
-            onChange={(e) => setRawText(e.target.value)}
-            placeholder={`DACIA\nDOKKER 1,6 LPG\nDUSTER II 1,6 SCE 115\n...`}
-            className="min-h-[140px] font-mono text-sm"
+            value={html}
+            onChange={(e) => setHtml(e.target.value)}
+            placeholder={`<div ngbaccordionbody class="accordion-body">\n  <div><h4>DACIA</h4><ul><li><a href="...">DOKKER 1,6 LPG</a></li></ul></div>\n</div>`}
+            className="min-h-[140px] font-mono text-xs"
             style={{ backgroundColor: "#111827", borderColor: "#4b5563", color: "#ffffff" }}
             disabled={importing}
           />
@@ -152,10 +169,10 @@ export function CompatibilityPasteImport({ productId, onImported }: Compatibilit
         <div className="flex flex-wrap gap-2">
           <Button
             onClick={handleParse}
-            disabled={importing || !rawText.trim()}
+            disabled={importing || !html.trim()}
             className="bg-orange-500 hover:bg-orange-600 text-white"
           >
-            Parse preview
+            Parse HTML preview
           </Button>
           {parsed && (
             <>
@@ -181,13 +198,6 @@ export function CompatibilityPasteImport({ productId, onImported }: Compatibilit
           )}
         </div>
 
-        {softWarning && (
-          <div className="flex items-start gap-2 rounded-lg border border-amber-500/40 bg-amber-500/10 p-3 text-amber-200 text-sm">
-            <AlertTriangle className="h-4 w-4 mt-0.5 shrink-0" />
-            <span>{softWarning}</span>
-          </div>
-        )}
-
         {error && (
           <div className="rounded-lg border border-red-500/40 bg-red-500/10 p-3 text-red-300 text-sm">
             {error}
@@ -203,9 +213,22 @@ export function CompatibilityPasteImport({ productId, onImported }: Compatibilit
         {parsed && (
           <>
             <div className="flex flex-wrap gap-2">
-              <Badge variant="secondary">{stats.total} rows</Badge>
+              <Badge variant="secondary">{stats.total} unique rows</Badge>
               <Badge variant="secondary">{stats.brands} brands</Badge>
               <Badge variant="secondary">{stats.included} included</Badge>
+              {parseMeta && (
+                <>
+                  <Badge className="bg-blue-500/20 text-blue-300 border-blue-500/40">
+                    {parseMeta.rawCount} raw links
+                  </Badge>
+                  <Badge className="bg-purple-500/20 text-purple-300 border-purple-500/40">
+                    {parseMeta.duplicateCount} duplicates removed
+                  </Badge>
+                  <Badge className="bg-blue-500/20 text-blue-300 border-blue-500/40">
+                    {parseMeta.sectionCount} sections
+                  </Badge>
+                </>
+              )}
               <Badge className="bg-amber-500/20 text-amber-300 border-amber-500/40">
                 {stats.warnings} warnings
               </Badge>
@@ -213,6 +236,13 @@ export function CompatibilityPasteImport({ productId, onImported }: Compatibilit
                 {stats.errors} errors
               </Badge>
             </div>
+
+            {parseMeta && parseMeta.duplicateCount > 0 && (
+              <div className="flex items-start gap-2 rounded-lg border border-amber-500/40 bg-amber-500/10 p-3 text-amber-200 text-sm">
+                <AlertTriangle className="h-4 w-4 mt-0.5 shrink-0" />
+                Exact duplicate labels under the same brand/section were collapsed automatically.
+              </div>
+            )}
 
             <div className="overflow-x-auto rounded-lg border border-gray-700">
               <table className="w-full text-sm text-left">
@@ -257,12 +287,6 @@ export function CompatibilityPasteImport({ productId, onImported }: Compatibilit
                             updateRow(row.id, {
                               brand_display_name: e.target.value,
                               brand_slug: e.target.value.toLowerCase().replace(/[^a-z0-9]+/g, "-"),
-                              parseStatus:
-                                e.target.value.trim() && row.model_name && row.engine_name
-                                  ? row.parseStatus === "error"
-                                    ? "warning"
-                                    : row.parseStatus
-                                  : "error",
                             })
                           }
                           className="h-8 text-xs"
