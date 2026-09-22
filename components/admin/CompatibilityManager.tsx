@@ -294,6 +294,34 @@ export function CompatibilityManager({ productId, onClose }: CompatibilityManage
     setLoading(false)
   }
 
+  const clearAllCompatibilities = async () => {
+    if (!productId || productCompatibilities.length === 0) return
+
+    const count = productCompatibilities.length
+    const confirmed = window.confirm(
+      `Remove all ${count} compatibilit${count === 1 ? 'y' : 'ies'} from this product? This cannot be undone.`,
+    )
+    if (!confirmed) return
+
+    setLoading(true)
+    try {
+      const response = await adminFetch(`/api/compatibility?product_id=${productId}`, {
+        method: 'DELETE',
+      })
+      const result = await response.json()
+
+      if (!response.ok) {
+        showError(result.error || 'Error clearing compatibilities')
+      } else {
+        showSuccess(result.message || 'All compatibilities cleared')
+        fetchProductCompatibilities()
+      }
+    } catch {
+      showError('Error clearing compatibilities')
+    }
+    setLoading(false)
+  }
+
   // Brand management
   const addBrand = async () => {
     // Validate
@@ -630,13 +658,31 @@ export function CompatibilityManager({ productId, onClose }: CompatibilityManage
           {productId ? (
             <Card className="shadow-xl" style={{backgroundColor: '#1f2937', borderColor: '#374151'}}>
               <CardHeader className="pb-4">
-                <CardTitle className="text-white flex items-center gap-3 text-xl">
-                  <Car className="h-6 w-6 text-orange-500" />
-                  Current Compatibilities
-                  <Badge variant="secondary" className="ml-auto bg-orange-500/20 text-orange-400 border-orange-500">
-                    {productCompatibilities.length} Total
-                  </Badge>
-                </CardTitle>
+                <div className="flex flex-wrap items-center gap-3">
+                  <CardTitle className="text-white flex items-center gap-3 text-xl">
+                    <Car className="h-6 w-6 text-orange-500" />
+                    Current Compatibilities
+                    <Badge variant="secondary" className="bg-orange-500/20 text-orange-400 border-orange-500">
+                      {productCompatibilities.length} Total
+                    </Badge>
+                  </CardTitle>
+                  {productCompatibilities.length > 0 && (
+                    <Button
+                      variant="destructive"
+                      size="sm"
+                      onClick={clearAllCompatibilities}
+                      disabled={loading || loadingCompatibilities}
+                      className="ml-auto"
+                    >
+                      {loading ? (
+                        <Loader2 className="h-4 w-4 mr-2 animate-spin" />
+                      ) : (
+                        <Trash2 className="h-4 w-4 mr-2" />
+                      )}
+                      Clear all
+                    </Button>
+                  )}
+                </div>
               </CardHeader>
               <CardContent className="pt-0">
                 {loadingCompatibilities ? (

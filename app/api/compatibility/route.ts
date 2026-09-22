@@ -112,7 +112,7 @@ export async function POST(request: NextRequest) {
   }
 }
 
-// DELETE - Remove a compatibility
+// DELETE - Remove one compatibility by id, or all for a product_id
 export async function DELETE(request: NextRequest) {
   try {
     const denied = await requireAdmin(request)
@@ -123,18 +123,52 @@ export async function DELETE(request: NextRequest) {
     const supabase = createClient(cfg.url, cfg.key)
     const { searchParams } = new URL(request.url)
     const id = searchParams.get('id')
+    const productId = searchParams.get('product_id')
 
-    if (!id) {
+    if (!id && !productId) {
       return NextResponse.json(
-        { error: 'Compatibility ID is required' },
+        { error: 'Compatibility ID or product_id is required' },
         { status: 400 }
+      )
+    }
+
+    if (productId) {
+      const productIdNum = parseInt(productId, 10)
+      if (!Number.isFinite(productIdNum) || productIdNum <= 0) {
+        return NextResponse.json({ error: 'Invalid product_id' }, { status: 400 })
+      }
+
+      const { data, error } = await supabase
+        .from('product_compatibilities')
+        .delete()
+        .eq('product_id', productIdNum)
+        .select('id')
+
+      if (error) {
+        console.error('Error clearing product compatibilities:', error)
+        return NextResponse.json(
+          { error: 'Failed to clear compatibilities', details: error.message },
+          { status: 500 }
+        )
+      }
+
+      const deleted = data?.length ?? 0
+      return NextResponse.json(
+        {
+          message:
+            deleted === 0
+              ? 'No compatibilities to clear'
+              : `Cleared ${deleted} compatibilit${deleted === 1 ? 'y' : 'ies'}`,
+          deleted,
+        },
+        { status: 200 }
       )
     }
 
     const { error } = await supabase
       .from('product_compatibilities')
       .delete()
-      .eq('id', parseInt(id))
+      .eq('id', parseInt(id!, 10))
 
     if (error) {
       console.error('Error deleting compatibility:', error)
