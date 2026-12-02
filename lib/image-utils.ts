@@ -1,6 +1,9 @@
 // Utility functions for handling product images
 import { MEDIA_URL_PREFIX, legacyImageKey, toMediaUrl } from '@/lib/media'
 
+/** Shown when a product has no photo at all. */
+export const PRODUCT_PLACEHOLDER_SRC = '/product-placeholder.webp'
+
 /** Image named after the product code (e.g. /media/legacy/obs103a.avif), used when no image_url is set. */
 export function getLegacyProductImageSrc(alsafa: string | null | undefined): string {
   if (!alsafa) return ''
