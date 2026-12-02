@@ -632,7 +632,7 @@ export default function AProposPage() {
                   description: "Management environnemental pour une production respectueuse de l'environnement",
                   icon: CheckCircle,
                   color: "green",
-                  certificateUrl: "https://uq2n5vkavyhuooys.public.blob.vercel-storage.com/certificates/Certificate%20EL%20ITIFAK%20ISO%2014001-2015-ACCREDIA.pdf"
+                  certificateUrl: "/media/certificates/Certificate%20EL%20ITIFAK%20ISO%2014001-2015-ACCREDIA.pdf"
                 },
                 {
                   image: "/resources/ISO 9001.png",
@@ -640,7 +640,7 @@ export default function AProposPage() {
                   description: "Management de la qualité garantissant l'excellence de nos processus de production",
                   icon: CheckCircle,
                   color: "green",
-                  certificateUrl: "https://uq2n5vkavyhuooys.public.blob.vercel-storage.com/certificates/Certificate%20EL%20ITIFAK%20ISO%209001-2015-ACCREDIA.pdf"
+                  certificateUrl: "/media/certificates/Certificate%20EL%20ITIFAK%20ISO%209001-2015-ACCREDIA.pdf"
                 },
                 {
                   image: "/resources/ISO 45001.png",
@@ -648,7 +648,7 @@ export default function AProposPage() {
                   description: "Système de management de la santé et sécurité au travail pour la protection de nos équipes et partenaires",
                   icon: CheckCircle,
                   color: "green",
-                  certificateUrl: "https://uq2n5vkavyhuooys.public.blob.vercel-storage.com/certificates/Certificate%20EL%20ITIFAK%20ISO%2045001-2018-ACCREDIA.pdf"
+                  certificateUrl: "/media/certificates/Certificate%20EL%20ITIFAK%20ISO%2045001-2018-ACCREDIA.pdf"
                 }
               ].map((cert, index) => (
                 <motion.div

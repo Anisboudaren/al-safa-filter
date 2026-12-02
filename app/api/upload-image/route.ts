@@ -30,7 +30,7 @@ export async function POST(request: NextRequest) {
 
     const imageBuffer = Buffer.from(await file.arrayBuffer())
     const timestamp = Date.now()
-    const originalName = file.name.replace(/\.[^/.]+$/, '')
+    const originalName = file.name.replace(/\.[^/.]+$/, '').replace(/[\\/]/g, '_')
     const baseFileName = `products/${productId}_${originalName}_${timestamp}`
     const originalExtension = file.name.split('.').pop()
 

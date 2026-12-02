@@ -249,7 +249,7 @@ export function SharedFooter() {
                   {t.privacyPolicy}
                 </Link>
                 <a 
-                  href="https://uq2n5vkavyhuooys.public.blob.vercel-storage.com/certificates/IMG_2354.jpeg"
+                  href="/media/certificates/IMG_2354.jpeg"
                   target="_blank"
                   rel="noopener noreferrer"
                   className="hover:text-orange-400 transition-colors"

@@ -1,8 +1,8 @@
-import { list, put } from '@vercel/blob'
-import { ensureBlobToken } from '@/lib/blob-client'
+// Server-only: reads and writes the settings file on the VPS.
+import { DEFAULT_CATALOGUE_PDF_URL, toMediaUrl } from '@/lib/media'
+import { readMediaText, saveMediaFile } from '@/lib/media-store'
 
-export const DEFAULT_CATALOGUE_PDF_URL =
-  'https://uq2n5vkavyhuooys.public.blob.vercel-storage.com/catalogue/CATALOGUE%202025%20%20.pdf'
+export { DEFAULT_CATALOGUE_PDF_URL }
 
 const SETTINGS_PATH = 'settings/site.json'
 
@@ -17,50 +17,43 @@ const defaultSettings = (): SiteSettings => ({
   updatedAt: '',
 })
 
+// Settings change only when an admin uploads a catalogue, so keep them in memory
+// and re-read the file at most once a minute.
+let cached: { value: SiteSettings; at: number } | null = null
+const CACHE_MS = 60_000
+
 export async function getSiteSettings(): Promise<SiteSettings> {
-  ensureBlobToken()
+  if (cached && Date.now() - cached.at < CACHE_MS) return cached.value
 
-  try {
-    const { blobs } = await list({ prefix: 'settings/site.json', limit: 1 })
-    const settingsBlob = blobs.find((blob) => blob.pathname === SETTINGS_PATH)
-    if (!settingsBlob) {
-      return defaultSettings()
+  let value = defaultSettings()
+  const raw = await readMediaText(SETTINGS_PATH)
+  if (raw) {
+    try {
+      const data = JSON.parse(raw) as Partial<SiteSettings>
+      if (data.cataloguePdfUrl) {
+        value = {
+          cataloguePdfUrl: toMediaUrl(data.cataloguePdfUrl),
+          catalogueFileName: data.catalogueFileName,
+          updatedAt: data.updatedAt || '',
+        }
+      }
+    } catch {
+      // Corrupt file: fall back to defaults.
     }
-
-    const response = await fetch(settingsBlob.url, { cache: 'no-store' })
-    if (!response.ok) {
-      return defaultSettings()
-    }
-
-    const data = (await response.json()) as Partial<SiteSettings>
-    if (!data.cataloguePdfUrl) {
-      return defaultSettings()
-    }
-
-    return {
-      cataloguePdfUrl: data.cataloguePdfUrl,
-      catalogueFileName: data.catalogueFileName,
-      updatedAt: data.updatedAt || '',
-    }
-  } catch {
-    return defaultSettings()
   }
+
+  cached = { value, at: Date.now() }
+  return value
 }
 
 export async function saveCatalogueSettings(cataloguePdfUrl: string, catalogueFileName: string) {
-  ensureBlobToken()
-
   const settings: SiteSettings = {
     cataloguePdfUrl,
     catalogueFileName,
     updatedAt: new Date().toISOString(),
   }
 
-  await put(SETTINGS_PATH, JSON.stringify(settings), {
-    access: 'public',
-    contentType: 'application/json',
-    addRandomSuffix: false,
-  })
-
+  await saveMediaFile(SETTINGS_PATH, JSON.stringify(settings, null, 2))
+  cached = { value: settings, at: Date.now() }
   return settings
 }

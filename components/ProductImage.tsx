@@ -1,7 +1,7 @@
 "use client"
 
 import { Package } from 'lucide-react'
-import { getProductImageSrc } from '@/lib/image-utils'
+import { getLegacyProductImageSrc, getProductImageSrc } from '@/lib/image-utils'
 import { cn } from '@/lib/utils'
 
 type ProductImageProps = {
@@ -24,6 +24,7 @@ export function ProductImage({
   showFallbackIcon = true,
 }: ProductImageProps) {
   const src = getProductImageSrc(alsafa, imageUrl)
+  const legacySrc = getLegacyProductImageSrc(alsafa)
 
   return (
     <div className={cn('relative overflow-hidden bg-white', containerClassName)}>
@@ -35,6 +36,12 @@ export function ProductImage({
         className={cn('w-full h-full object-contain', className)}
         onError={(event) => {
           const target = event.target as HTMLImageElement
+          // First failure: try the image named after the product code before giving up.
+          if (legacySrc && target.dataset.triedLegacy !== '1' && !target.src.endsWith(legacySrc)) {
+            target.dataset.triedLegacy = '1'
+            target.src = legacySrc
+            return
+          }
           target.style.display = 'none'
           const fallback = target.nextElementSibling as HTMLElement | null
           if (fallback) fallback.style.display = 'flex'

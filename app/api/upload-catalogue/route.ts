@@ -1,15 +1,12 @@
 import { NextRequest, NextResponse } from 'next/server'
-import { put } from '@vercel/blob'
 import { requireAdmin } from '@/lib/admin-auth'
-import { ensureBlobToken } from '@/lib/blob-client'
+import { saveMediaFile } from '@/lib/media-store'
 import { saveCatalogueSettings } from '@/lib/site-settings'
 
 export async function POST(request: NextRequest) {
   try {
     const denied = await requireAdmin(request)
     if (denied) return denied
-
-    ensureBlobToken()
 
     const formData = await request.formData()
     const file = formData.get('catalogue') as File | null
@@ -26,20 +23,14 @@ export async function POST(request: NextRequest) {
     }
 
     const safeName = file.name.replace(/[^a-zA-Z0-9._-]/g, '_')
-    const blobPath = `catalogue/${safeName}`
     const buffer = Buffer.from(await file.arrayBuffer())
+    const url = await saveMediaFile(`catalogue/${safeName}`, buffer)
 
-    const blob = await put(blobPath, buffer, {
-      access: 'public',
-      contentType: 'application/pdf',
-      addRandomSuffix: false,
-    })
-
-    const settings = await saveCatalogueSettings(blob.url, safeName)
+    const settings = await saveCatalogueSettings(url, safeName)
 
     return NextResponse.json({
       success: true,
-      url: blob.url,
+      url,
       fileName: safeName,
       updatedAt: settings.updatedAt,
       message: 'Catalogue uploaded successfully',

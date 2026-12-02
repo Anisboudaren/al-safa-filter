@@ -1,7 +1,7 @@
 "use client"
 
 import { useEffect, useState } from 'react'
-import { DEFAULT_CATALOGUE_PDF_URL } from '@/lib/site-settings'
+import { DEFAULT_CATALOGUE_PDF_URL } from '@/lib/media'
 
 export function useCatalogueUrl() {
   const [catalogueUrl, setCatalogueUrl] = useState(DEFAULT_CATALOGUE_PDF_URL)

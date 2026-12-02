@@ -6,7 +6,7 @@ import { Button } from '@/components/ui/button'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 import { Alert, AlertDescription } from '@/components/ui/alert'
 import { Download, FileText, Loader2, Upload } from 'lucide-react'
-import { DEFAULT_CATALOGUE_PDF_URL } from '@/lib/site-settings'
+import { DEFAULT_CATALOGUE_PDF_URL } from '@/lib/media'
 
 export function CatalogueManager() {
   const fileInputRef = useRef<HTMLInputElement>(null)

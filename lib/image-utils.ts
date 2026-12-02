@@ -1,16 +1,19 @@
 // Utility functions for handling product images
+import { MEDIA_URL_PREFIX, legacyImageKey, toMediaUrl } from '@/lib/media'
 
-const LEGACY_IMAGE_BASE_URL = 'https://devlly.net/alsafa'
+/** Image named after the product code (e.g. /media/legacy/obs103a.avif), used when no image_url is set. */
+export function getLegacyProductImageSrc(alsafa: string | null | undefined): string {
+  if (!alsafa) return ''
+  const key = legacyImageKey(alsafa)
+  return key ? `${MEDIA_URL_PREFIX}/legacy/${key}.avif` : ''
+}
 
 export function getProductImageSrc(
   alsafa: string | null | undefined,
   imageUrl?: string | null,
 ): string {
-  if (imageUrl) return imageUrl
-  if (!alsafa) return ''
-
-  const cleanAlsafa = alsafa.replace(/-/g, '')
-  return `${LEGACY_IMAGE_BASE_URL}/${cleanAlsafa}.avif`
+  if (imageUrl) return toMediaUrl(imageUrl)
+  return getLegacyProductImageSrc(alsafa)
 }
 
 export function getProductImageUrl(alsafa: string | null, filtrationSystem: string): string | null {
