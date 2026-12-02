@@ -1,30 +1,45 @@
-# Next.js catalog app
+# Al Safa Filters catalog app
 
-*Automatically synced with your [v0.dev](https://v0.dev) deployments*
+Next.js catalog and admin site for [alsafafilters.com](https://alsafafilters.com).
 
-[![Deployed on Vercel](https://img.shields.io/badge/Deployed%20on-Vercel-black?style=for-the-badge&logo=vercel)](https://vercel.com/anisboudarens-projects/v0-next-js-catalog-app)
-[![Built with v0](https://img.shields.io/badge/Built%20with-v0.dev-black?style=for-the-badge)](https://v0.dev/chat/projects/QjYaQaouYhS)
+## Where it runs
 
-## Overview
+| Part | Where |
+|---|---|
+| Website (Next.js) | Hostinger VPS, folder `/var/www/al-safa-filter`, run by PM2 as `alsafa` on port 3000 |
+| HTTPS / domain | nginx on the same VPS proxies to port 3000; Let's Encrypt certificate renewed by certbot |
+| Database and admin login | Supabase |
+| Images, PDFs, catalogue | Vercel Blob storage |
+| Code | GitHub `Anisboudaren/al-safa-filter`, branch `main` |
 
-This repository will stay in sync with your deployed chats on [v0.dev](https://v0.dev).
-Any changes you make to your deployed app will be automatically pushed to this repository from [v0.dev](https://v0.dev).
+The app is no longer deployed on Vercel; only Blob storage is still used there.
 
-## Deployment
+## Server access
 
-Your project is live at:
+SSH is allowed only from whitelisted IPs in the VPS firewall (Hostinger hPanel). Add your current public IP before connecting.
 
-**[https://vercel.com/anisboudarens-projects/v0-next-js-catalog-app](https://vercel.com/anisboudarens-projects/v0-next-js-catalog-app)**
+```
+ssh live    # host alias from your ~/.ssh/config
+```
 
-## Build your app
+Secrets live in `/var/www/al-safa-filter/.env` on the server (permissions `600`). Never commit it.
 
-Continue building your app on:
+## Deploying
 
-**[https://v0.dev/chat/projects/QjYaQaouYhS](https://v0.dev/chat/projects/QjYaQaouYhS)**
+1. Push your changes to `main` on GitHub.
+2. Run the deploy script on the server:
 
-## How It Works
+```
+ssh live 'cd /var/www/al-safa-filter && bash deploy.sh'
+```
 
-1. Create and modify your project using [v0.dev](https://v0.dev)
-2. Deploy your chats from the v0 interface
-3. Changes are automatically pushed to this repository
-4. Vercel deploys the latest version from this repository
+The script refuses to run if files were edited directly on the server, pulls `main`, installs with the lockfile, builds, restarts PM2 and checks the site answers. If the check fails it prints the rollback command.
+
+## Local development
+
+```
+pnpm install
+pnpm dev
+```
+
+Copy `.env.example` to `.env.local` and fill in the values.
