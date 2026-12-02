@@ -251,6 +251,11 @@ export interface Translations {
   
   // Advanced filters and search states
   advancedFilters: string
+  engine: string
+  selectEngine: string
+  allEngines: string
+  matchesFound: string
+  closeMatch: string
   noFiltersFound: string
   tryDifferentCriteria: string
   tryAdjustingDimensions: string
@@ -645,6 +650,11 @@ export const translations: Record<SupportedLanguage, Translations> = {
     
     // Advanced filters and search states
     advancedFilters: 'Advanced Filters',
+    engine: 'Engine',
+    selectEngine: 'All engines (optional)',
+    allEngines: 'All engines',
+    matchesFound: 'products match this reference',
+    closeMatch: 'Close match',
     noFiltersFound: 'No filters found',
     tryDifferentCriteria: 'Try with different vehicle criteria.',
     tryAdjustingDimensions: 'Try adjusting your dimensions or using less precise values.',
@@ -1040,6 +1050,11 @@ export const translations: Record<SupportedLanguage, Translations> = {
     
     // Advanced filters and search states
     advancedFilters: 'Filtres avancés',
+    engine: 'Moteur',
+    selectEngine: 'Tous les moteurs (facultatif)',
+    allEngines: 'Tous les moteurs',
+    matchesFound: 'produits correspondent à cette référence',
+    closeMatch: 'Correspondance proche',
     noFiltersFound: 'Aucun filtre trouvé',
     tryDifferentCriteria: 'Essayez avec d\'autres critères de véhicule.',
     tryAdjustingDimensions: 'Essayez d\'ajuster vos dimensions ou d\'utiliser des valeurs moins précises.',
@@ -1435,6 +1450,11 @@ export const translations: Record<SupportedLanguage, Translations> = {
     
     // Advanced filters and search states
     advancedFilters: 'مرشحات متقدمة',
+    engine: 'المحرك',
+    selectEngine: 'كل المحركات (اختياري)',
+    allEngines: 'كل المحركات',
+    matchesFound: 'منتجات تطابق هذا المرجع',
+    closeMatch: 'تطابق قريب',
     noFiltersFound: 'لم يتم العثور على مرشحات',
     tryDifferentCriteria: 'جرب معايير مركبة مختلفة.',
     tryAdjustingDimensions: 'جرب تعديل الأبعاد أو استخدام قيم أقل دقة.',

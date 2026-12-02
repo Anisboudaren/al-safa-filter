@@ -1,6 +1,6 @@
 "use client"
 
-import { useState, useEffect } from "react"
+import { useState, useEffect, useMemo, useRef } from "react"
 import { useSearchParams } from "next/navigation"
 import { Search, Filter, Package, ArrowRight, RefreshCw, Grid, List, ChevronLeft, ChevronRight, X, CheckCircle, Zap, Car } from "lucide-react"
 import { Input } from "@/components/ui/input"
@@ -18,211 +18,192 @@ import { SharedFooter } from "@/components/shared-footer"
 import { useTranslation } from "@/components/language-provider"
 
 const ITEMS_PER_PAGE = 12
+const ALL_ENGINES = "__all__"
+
+type BrandVehicle = { id: number; model_name: string; engineName: string }
 
 export default function VehicleFilterPage() {
   const searchParams = useSearchParams()
   const t = useTranslation()
-  const [products, setProducts] = useState<Product[]>([])
+  const [allProducts, setAllProducts] = useState<Product[]>([])
   const [loading, setLoading] = useState(false)
   const [brand, setBrand] = useState("")
   const [model, setModel] = useState("")
-  const [engine, setEngine] = useState("")
+  const [engine, setEngine] = useState(ALL_ENGINES)
   const [currentPage, setCurrentPage] = useState(1)
-  const [totalCount, setTotalCount] = useState(0)
   const [hasSearched, setHasSearched] = useState(false)
   const [viewMode, setViewMode] = useState<"grid" | "list">("grid")
   const [showFilters, setShowFilters] = useState(false)
 
   const [brands, setBrands] = useState<Brand[]>([])
-  const [engines, setEngines] = useState<Engine[]>([])
-  const [vehicles, setVehicles] = useState<Vehicle[]>([])
-  const [availableModels, setAvailableModels] = useState<string[]>([])
-  const [availableEngines, setAvailableEngines] = useState<string[]>([])
+  const [brandVehicles, setBrandVehicles] = useState<BrandVehicle[]>([])
+  const [loadingVehicles, setLoadingVehicles] = useState(false)
+  // Brand/model from the link (e.g. coming from the home page), applied once the lists have loaded.
+  const pendingParams = useRef<{ brand: string | null; model: string | null; autoSearch: boolean }>({
+    brand: null,
+    model: null,
+    autoSearch: false,
+  })
 
-  // Fetch brands on component mount
+  const availableModels = useMemo(
+    () => Array.from(new Set(brandVehicles.map((v) => v.model_name))).sort((a, b) => a.localeCompare(b)),
+    [brandVehicles],
+  )
+  const availableEngines = useMemo(
+    () =>
+      Array.from(new Set(brandVehicles.filter((v) => v.model_name === model).map((v) => v.engineName)))
+        .filter(Boolean)
+        .sort((a, b) => a.localeCompare(b)),
+    [brandVehicles, model],
+  )
+
+  const totalCount = allProducts.length
+  const totalPages = Math.ceil(totalCount / ITEMS_PER_PAGE)
+  const products = allProducts.slice((currentPage - 1) * ITEMS_PER_PAGE, currentPage * ITEMS_PER_PAGE)
+  const selectedBrandLabel = brands.find((b) => b.name === brand)?.display_name || brand
+
   useEffect(() => {
-    fetchBrands()
+    const load = async () => {
+      const { data, error } = await supabase.from("brands").select("*").order("display_name")
+      if (error) {
+        console.error("Error fetching brands:", error)
+        return
+      }
+      setBrands(data || [])
+    }
+    load()
   }, [])
 
-  // Handle URL parameters on page load
+  // Remember brand/model passed in the link.
   useEffect(() => {
     const brandParam = searchParams.get("brand")
     const modelParam = searchParams.get("model")
-    
     if (brandParam) {
-      setBrand(brandParam)
-    }
-    if (modelParam) {
-      setModel(modelParam)
+      pendingParams.current = { brand: brandParam, model: modelParam, autoSearch: !!modelParam }
     }
   }, [searchParams])
 
-  const fetchBrands = async () => {
-    const { data, error } = await supabase
-      .from('brands')
-      .select('*')
-      .order('display_name')
-    
-    if (error) {
-      console.error('Error fetching brands:', error)
-      return
-    }
-    setBrands(data || [])
-  }
-
-  const fetchEngines = async (brandName: string) => {
-    if (!brandName) {
-      setEngines([])
-      setAvailableEngines([])
-      return
-    }
-
-    const { data, error } = await supabase
-      .from('engines')
-      .select(`
-        *,
-        brands!inner(name, display_name)
-      `)
-      .eq('brands.name', brandName)
-      .order('name')
-    
-    if (error) {
-      console.error('Error fetching engines:', error)
-      return
-    }
-    
-    setEngines(data || [])
-    setAvailableEngines((data || []).map(engine => engine.name))
-  }
-
-  const fetchVehicles = async (engineName: string, brandName: string) => {
-    if (!engineName || !brandName) {
-      setVehicles([])
-      setAvailableModels([])
-      return
-    }
-
-    const { data, error } = await supabase
-      .from('vehicles')
-      .select(`
-        *,
-        engines!inner(name, brands!inner(name, display_name))
-      `)
-      .eq('engines.name', engineName)
-      .eq('engines.brands.name', brandName)
-      .order('model_name')
-    
-    if (error) {
-      console.error('Error fetching vehicles:', error)
-      return
-    }
-    
-    setVehicles(data || [])
-    setAvailableModels((data || []).map(vehicle => vehicle.model_name))
-  }
-
-  // Update available engines when brand changes
+  // Once brands are loaded, apply the brand from the link (case-insensitive: "Renault" = "RENAULT").
   useEffect(() => {
-    if (brand) {
-      fetchEngines(brand)
-      setEngine("") // Reset engine when brand changes
-      setModel("") // Reset model when brand changes
-    } else {
-      setEngines([])
-      setAvailableEngines([])
-      setEngine("")
-      setModel("")
+    const wanted = pendingParams.current.brand
+    if (!wanted || brands.length === 0) return
+    const w = wanted.trim().toLowerCase()
+    const names = (b: Brand) => [b.name.toLowerCase(), (b.display_name || "").toLowerCase()]
+    const match =
+      brands.find((b) => names(b).includes(w)) ||
+      brands.find((b) => names(b).some((n) => n.startsWith(w + " "))) ||
+      brands.find((b) => names(b).some((n) => n.split(/\s+/).includes(w)))
+    pendingParams.current.brand = null
+    if (match) setBrand(match.name)
+  }, [brands])
+
+  // Load every vehicle of the chosen brand (model + engine), in pages of 1000.
+  useEffect(() => {
+    setModel("")
+    setEngine(ALL_ENGINES)
+    setBrandVehicles([])
+    if (!brand) return
+
+    let cancelled = false
+    const load = async () => {
+      setLoadingVehicles(true)
+      const rows: BrandVehicle[] = []
+      for (let from = 0; ; from += 1000) {
+        const { data, error } = await supabase
+          .from("vehicles")
+          .select("id, model_name, engines!inner(name, brands!inner(name))")
+          .eq("engines.brands.name", brand)
+          .order("model_name")
+          .range(from, from + 999)
+        if (error) {
+          console.error("Error fetching vehicles:", error)
+          break
+        }
+        for (const v of data || []) {
+          const eng = Array.isArray(v.engines) ? v.engines[0] : v.engines
+          rows.push({ id: v.id, model_name: v.model_name, engineName: eng?.name || "" })
+        }
+        if (!data || data.length < 1000) break
+      }
+      if (cancelled) return
+      setBrandVehicles(rows)
+      setLoadingVehicles(false)
+
+      // Apply the model from the link, then search automatically.
+      const wantedModel = pendingParams.current.model
+      if (wantedModel) {
+        const m = rows.find((r) => r.model_name.toLowerCase() === wantedModel.toLowerCase())
+        pendingParams.current.model = null
+        if (m) setModel(m.model_name)
+        else pendingParams.current.autoSearch = false
+      }
+    }
+    load()
+    return () => {
+      cancelled = true
     }
   }, [brand])
 
-  // Update available vehicles when engine changes
+  // Changing the model resets the engine to "all engines".
   useEffect(() => {
-    if (engine && brand) {
-      fetchVehicles(engine, brand)
-      setModel("") // Reset model when engine changes
-    } else {
-      setVehicles([])
-      setAvailableModels([])
-      setModel("")
-    }
-  }, [engine, brand])
+    setEngine(ALL_ENGINES)
+  }, [model])
 
   const fetchProducts = async () => {
-    if (!brand || !model) {
-      return
-    }
+    if (!brand || !model) return
 
     setLoading(true)
     setHasSearched(true)
+    setCurrentPage(1)
 
-    // Find the vehicle ID based on brand, engine, and model
-    const selectedVehicle = vehicles.find(v => 
-      v.model_name === model && 
-      v.engines?.brands?.name === brand &&
-      (engine ? v.engines?.name === engine : true)
+    // Every vehicle entry for this model (all years/engines), or only the chosen engine.
+    const vehicleIds = brandVehicles
+      .filter((v) => v.model_name === model && (engine === ALL_ENGINES || v.engineName === engine))
+      .map((v) => v.id)
+
+    const found = new Map<number, Product>()
+    for (let i = 0; i < vehicleIds.length; i += 150) {
+      const { data, error } = await supabase
+        .from("product_compatibilities")
+        .select("products!inner(*)")
+        .in("vehicle_id", vehicleIds.slice(i, i + 150))
+      if (error) {
+        console.error("Error fetching products:", error)
+        continue
+      }
+      for (const row of data || []) {
+        const p = (Array.isArray(row.products) ? row.products[0] : row.products) as Product | undefined
+        if (p?.id && !found.has(p.id)) found.set(p.id, p)
+      }
+    }
+
+    setAllProducts(
+      Array.from(found.values()).sort((a, b) => (a.ALSAFA || "").localeCompare(b.ALSAFA || "", undefined, { numeric: true })),
     )
-
-    if (!selectedVehicle) {
-      setProducts([])
-      setTotalCount(0)
-      setLoading(false)
-      return
-    }
-
-    // Get products that are compatible with this vehicle
-    const { data, error, count } = await supabase
-      .from('product_compatibilities')
-      .select(`
-        products!inner(*),
-        vehicles!inner(id)
-      `, { count: 'exact' })
-      .eq('vehicle_id', selectedVehicle.id)
-      .range((currentPage - 1) * ITEMS_PER_PAGE, currentPage * ITEMS_PER_PAGE - 1)
-
-    if (error) {
-      console.error('Error fetching products:', error)
-      setProducts([])
-      setTotalCount(0)
-    } else {
-      const productData = (data || []).map(item => item.products).filter(Boolean)
-      setProducts(productData)
-      setTotalCount(count || 0)
-    }
-
-    console.log("Vehicle search query:", { brand, engine, model })
-    console.log("Selected vehicle:", selectedVehicle)
-    console.log("Found products:", products?.length || 0, "out of", count || 0)
-
     setLoading(false)
   }
 
   const handleSearch = () => {
-    setCurrentPage(1)
     fetchProducts()
   }
 
   const clearFilters = () => {
     setBrand("")
     setModel("")
+    setEngine(ALL_ENGINES)
     setCurrentPage(1)
-    setProducts([])
+    setAllProducts([])
     setHasSearched(false)
   }
 
-  const totalPages = Math.ceil(totalCount / ITEMS_PER_PAGE)
-
+  // Auto-search when the link carried brand + model.
   useEffect(() => {
-    if (hasSearched && currentPage > 1) {
+    if (pendingParams.current.autoSearch && brand && model && brandVehicles.length > 0) {
+      pendingParams.current.autoSearch = false
       fetchProducts()
     }
-  }, [currentPage])
-
-  // Auto-search when URL parameters are present
-  useEffect(() => {
-    if ((brand || model) && !hasSearched) {
-      fetchProducts()
-    }
-  }, [brand, model])
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [brand, model, brandVehicles])
 
   return (
     <div className="min-h-screen bg-gradient-to-br from-slate-50 to-gray-100 overflow-x-hidden">
@@ -259,7 +240,7 @@ export default function VehicleFilterPage() {
                     <label className="text-sm font-medium text-gray-700">{t.brand}</label>
                     <Select value={brand} onValueChange={setBrand}>
                       <SelectTrigger className="h-12 text-lg rounded-xl border-2 focus:border-blue-500 focus:ring-blue-500">
-                        <SelectValue placeholder={t.selectBrand} />
+                        <SelectValue placeholder={t.selectBrand}>{brand ? selectedBrandLabel : undefined}</SelectValue>
                       </SelectTrigger>
                       <SelectContent>
                         {brands.map((brandOption) => (
@@ -272,15 +253,15 @@ export default function VehicleFilterPage() {
                   </div>
 
                   <div className="space-y-2">
-                    <label className="text-sm font-medium text-gray-700">Engine</label>
-                    <Select value={engine} onValueChange={setEngine}>
+                    <label className="text-sm font-medium text-gray-700">{t.model}</label>
+                    <Select value={model} onValueChange={setModel} disabled={!brand || loadingVehicles}>
                       <SelectTrigger className="h-12 text-lg rounded-xl border-2 focus:border-blue-500 focus:ring-blue-500">
-                        <SelectValue placeholder="Select Engine" />
+                        <SelectValue placeholder={loadingVehicles ? "…" : t.selectModel}>{model || undefined}</SelectValue>
                       </SelectTrigger>
                       <SelectContent>
-                        {availableEngines.map((engineOption) => (
-                          <SelectItem key={engineOption} value={engineOption}>
-                            {engineOption}
+                        {availableModels.map((modelOption) => (
+                          <SelectItem key={modelOption} value={modelOption}>
+                            {modelOption}
                           </SelectItem>
                         ))}
                       </SelectContent>
@@ -288,15 +269,18 @@ export default function VehicleFilterPage() {
                   </div>
 
                   <div className="space-y-2">
-                    <label className="text-sm font-medium text-gray-700">{t.model}</label>
-                    <Select value={model} onValueChange={setModel}>
+                    <label className="text-sm font-medium text-gray-700">{t.engine}</label>
+                    <Select value={engine} onValueChange={setEngine} disabled={!model}>
                       <SelectTrigger className="h-12 text-lg rounded-xl border-2 focus:border-blue-500 focus:ring-blue-500">
-                        <SelectValue placeholder={t.selectModel} />
+                        <SelectValue placeholder={t.selectEngine}>
+                          {engine === ALL_ENGINES ? t.selectEngine : engine}
+                        </SelectValue>
                       </SelectTrigger>
                       <SelectContent>
-                        {availableModels.map((modelOption) => (
-                          <SelectItem key={modelOption} value={modelOption}>
-                            {modelOption}
+                        <SelectItem value={ALL_ENGINES}>{t.allEngines}</SelectItem>
+                        {availableEngines.map((engineOption) => (
+                          <SelectItem key={engineOption} value={engineOption}>
+                            {engineOption}
                           </SelectItem>
                         ))}
                       </SelectContent>
@@ -312,7 +296,7 @@ export default function VehicleFilterPage() {
                       className="h-12 px-6 rounded-xl border-2 border-blue-200 hover:border-blue-300"
                     >
                       <Filter className="h-5 w-5 mr-2" />
-                      Filtres Avancés
+                      {t.advancedFilters}
                     </Button>
                   </motion.div>
 
@@ -320,7 +304,7 @@ export default function VehicleFilterPage() {
                     <Button
                       onClick={handleSearch}
                       className="h-12 px-8 bg-gradient-to-r from-blue-500 to-blue-600 hover:from-blue-600 hover:to-blue-700 text-white font-semibold rounded-xl shadow-lg hover:shadow-xl transition-all duration-300"
-                      disabled={loading}
+                      disabled={loading || !brand || !model}
                     >
                       {loading ? (
                         <motion.div
@@ -403,7 +387,7 @@ export default function VehicleFilterPage() {
                 className="bg-gradient-to-r from-blue-500 to-blue-600 hover:from-blue-600 hover:to-blue-700 text-white font-semibold px-8 py-4 rounded-xl shadow-lg hover:shadow-xl transition-all duration-300"
               >
                 <Zap className="h-5 w-5 mr-2" />
-                Commencer la Recherche
+                {t.startSearch}
               </Button>
             </motion.div>
           </motion.div>

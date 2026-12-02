@@ -40,6 +40,7 @@ export type Product = {
   MECA_F: string | null
   REF_ORG: string | null
   filtration_system: string
+  divers_vehicules?: string | null
   Ptte: string | null
   MANN: string | null
   UFI: string | null

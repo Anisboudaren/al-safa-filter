@@ -8,8 +8,16 @@ import { Building2, Users, Factory, Package, Award, Phone, Mail, MapPin, CheckCi
 import MobileHeader from "@/components/mobile-header"
 import { motion, useScroll, useTransform, useInView } from "framer-motion"
 import { useTranslation } from "@/components/language-provider"
+import { useAvailableFiles } from "@/hooks/use-available-files"
+
+const CERTIFICATE_URLS = [
+  "/media/certificates/Certificate%20EL%20ITIFAK%20ISO%2014001-2015-ACCREDIA.pdf",
+  "/media/certificates/Certificate%20EL%20ITIFAK%20ISO%209001-2015-ACCREDIA.pdf",
+  "/media/certificates/Certificate%20EL%20ITIFAK%20ISO%2045001-2018-ACCREDIA.pdf",
+]
 
 export default function AProposPage() {
+  const availableCertificates = useAvailableFiles(CERTIFICATE_URLS)
   const { scrollYProgress } = useScroll()
   const t = useTranslation()
 
@@ -684,7 +692,7 @@ export default function AProposPage() {
                           {cert.color === 'green' ? 'Certifié' : 'Vérifiable'}
                         </span>
                       </div>
-                      {cert.certificateUrl && (
+                      {cert.certificateUrl && availableCertificates.has(cert.certificateUrl) && (
                         <motion.div
                           className="mt-4"
                           whileHover={{ scale: 1.05 }}

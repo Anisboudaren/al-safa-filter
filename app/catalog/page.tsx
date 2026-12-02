@@ -135,8 +135,8 @@ export default function CatalogPage() {
       }, searchTerm)
 
       setSearchResult(result)
-      setProducts(result.status === "found" ? [result.product] : [])
-      setTotalCount(result.status === "found" ? 1 : 0)
+      setProducts(result.status === "found" ? result.matches.map((m) => m.product) : [])
+      setTotalCount(result.status === "found" ? result.matches.length : 0)
       setLoading(false)
       return
     }
@@ -207,7 +207,7 @@ export default function CatalogPage() {
 
   // Trigger search when page changes
   useEffect(() => {
-    if (hasSearched && currentPage > 1 && !isReferenceSearch) {
+    if (hasSearched && currentPage >= 1 && !isReferenceSearch) {
       fetchProducts()
     }
   }, [currentPage])

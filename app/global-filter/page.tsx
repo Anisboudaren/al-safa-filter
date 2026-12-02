@@ -19,10 +19,12 @@ import { ReferenceSearchResultDisplay } from "@/components/reference-search-resu
 import MobileHeader from "@/components/mobile-header"
 import { ProductImage } from "@/components/ProductImage"
 import { SharedFooter } from "@/components/shared-footer"
+import { useTranslation } from "@/components/language-provider"
 
 const ITEMS_PER_PAGE = 12
 
 export default function GlobalFilterPage() {
+  const t = useTranslation()
   const [products, setProducts] = useState<Product[]>([])
   const [loading, setLoading] = useState(false)
   const [searchTerm, setSearchTerm] = useState("")
@@ -79,8 +81,8 @@ export default function GlobalFilterPage() {
       }, searchTerm)
 
       setSearchResult(result)
-      setProducts(result.status === "found" ? [result.product] : [])
-      setTotalCount(result.status === "found" ? 1 : 0)
+      setProducts(result.status === "found" ? result.matches.map((m) => m.product) : [])
+      setTotalCount(result.status === "found" ? result.matches.length : 0)
       setLoading(false)
       return
     }
@@ -141,7 +143,7 @@ export default function GlobalFilterPage() {
   const isReferenceSearch = Boolean(searchTerm.trim())
 
   useEffect(() => {
-    if (hasSearched && currentPage > 1 && !isReferenceSearch) {
+    if (hasSearched && currentPage >= 1 && !isReferenceSearch) {
       fetchProducts()
     }
   }, [currentPage])
@@ -212,7 +214,7 @@ export default function GlobalFilterPage() {
               Entrez une référence pour trouver le filtre Al Safa correspondant.
             </p>
             <Button onClick={handleSearch} size="lg" className="bg-orange-500 hover:bg-orange-600">
-              Commencer la Recherche
+              {t.startSearch}
             </Button>
           </div>
         ) : isReferenceSearch ? (

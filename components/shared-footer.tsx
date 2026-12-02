@@ -6,10 +6,14 @@ import Link from "next/link"
 import { trackFacebookEvent } from "@/lib/pixel"
 import { useTranslation } from "@/components/language-provider"
 import { useCatalogueUrl } from "@/hooks/use-catalogue-url"
+import { useAvailableFiles } from "@/hooks/use-available-files"
+
+const QUALITY_POLICY_URL = "/media/certificates/IMG_2354.jpeg"
 
 export function SharedFooter() {
   const t = useTranslation()
   const catalogueUrl = useCatalogueUrl()
+  const availableFiles = useAvailableFiles([QUALITY_POLICY_URL])
   
   return (
     <footer className="relative bg-gray-900 text-white overflow-hidden">
@@ -40,7 +44,7 @@ export function SharedFooter() {
               <p className="text-gray-300 mb-6 sm:mb-8 text-base sm:text-lg leading-relaxed">
                 {t.companyDescription}
               </p>
-              <div className="space-y-3 sm:space-y-4">
+              <div id="contact" className="space-y-3 sm:space-y-4 scroll-mt-24">
                 <div className="flex items-center gap-4">
                   <div className="w-8 h-8 sm:w-10 sm:h-10 bg-orange-500/20 rounded-lg flex items-center justify-center">
                     <Phone className="h-4 w-4 sm:h-5 sm:w-5 text-orange-400" />
@@ -242,23 +246,19 @@ export function SharedFooter() {
               </div>
               
               <div className="flex flex-wrap justify-center gap-4 sm:gap-6 text-xs sm:text-sm text-gray-400">
-                <Link href="#" className="hover:text-orange-400 transition-colors">
-                  {t.termsOfUse}
+                <Link href="/a-propos" className="hover:text-orange-400 transition-colors">
+                  {t.about}
                 </Link>
-                <Link href="#" className="hover:text-orange-400 transition-colors">
-                  {t.privacyPolicy}
-                </Link>
-                <a 
-                  href="/media/certificates/IMG_2354.jpeg"
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  className="hover:text-orange-400 transition-colors"
-                >
-                  {t.qualityPolicy}
-                </a>
-                <Link href="#" className="hover:text-orange-400 transition-colors">
-                  {t.siteMap}
-                </Link>
+                {availableFiles.has(QUALITY_POLICY_URL) && (
+                  <a
+                    href={QUALITY_POLICY_URL}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="hover:text-orange-400 transition-colors"
+                  >
+                    {t.qualityPolicy}
+                  </a>
+                )}
               </div>
             </div>
           </div>

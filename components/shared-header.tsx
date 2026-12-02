@@ -1,6 +1,8 @@
 "use client"
 
 import type React from "react"
+import { useRouter } from "next/navigation"
+import { startNavigationProgress } from "@/components/navigation-progress"
 import Link from "next/link"
 import { ArrowLeft, Home, Search, Download, CheckCircle, Facebook, Instagram } from "lucide-react"
 import { TikTokIcon } from "@/components/ui/tiktok-icon"
@@ -25,6 +27,12 @@ export function SharedHeader({
   showBackButton = true, 
   showHomeButton = true 
 }: SharedHeaderProps) {
+  const router = useRouter()
+  const goTo = (url: string) => {
+    startNavigationProgress()
+    router.push(url)
+  }
+
   const t = useTranslation()
   const catalogueUrl = useCatalogueUrl()
   return (
@@ -119,7 +127,7 @@ export function SharedHeader({
               whileTap={{ scale: 0.95 }}
             >
               <Button
-                onClick={() => window.location.href = '/catalog'}
+                onClick={() => goTo('/catalog')}
                 className="bg-gradient-to-r from-orange-500 to-orange-600 hover:from-orange-600 hover:to-orange-700 text-white font-semibold px-4 py-2 rounded-xl shadow-lg hover:shadow-xl transition-all duration-300"
               >
                 <Search className="h-4 w-4 mr-2" />

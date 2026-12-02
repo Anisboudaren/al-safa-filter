@@ -1,6 +1,6 @@
 "use client"
 
-import { useState, useEffect } from "react"
+import { useState, useEffect, useRef } from "react"
 import { useSearchParams } from "next/navigation"
 import { Search, Filter, Package, ArrowRight, RefreshCw, Grid, List, ChevronLeft, ChevronRight, X, CheckCircle, Zap, Ruler } from "lucide-react"
 import { Input } from "@/components/ui/input"
@@ -14,6 +14,7 @@ import { supabase, type Product } from "@/lib/supabase"
 import { motion, AnimatePresence } from "framer-motion"
 import MobileHeader from "@/components/mobile-header"
 import { ProductImage } from "@/components/ProductImage"
+import { matchDimensions, type DimensionMatch } from "@/lib/dimension-search"
 import { SharedFooter } from "@/components/shared-footer"
 import { useTranslation } from "@/components/language-provider"
 
@@ -22,16 +23,15 @@ const ITEMS_PER_PAGE = 12
 export default function DimensionsCatalogPage() {
   const searchParams = useSearchParams()
   const t = useTranslation()
-  const [products, setProducts] = useState<Product[]>([])
   const [loading, setLoading] = useState(false)
   const [external, setExternal] = useState("")
   const [internal, setInternal] = useState("")
   const [height, setHeight] = useState("")
   const [currentPage, setCurrentPage] = useState(1)
-  const [totalCount, setTotalCount] = useState(0)
   const [hasSearched, setHasSearched] = useState(false)
   const [viewMode, setViewMode] = useState<"grid" | "list">("grid")
   const [showFilters, setShowFilters] = useState(false)
+  const fromLink = useRef(false)
 
   // Handle URL parameters on page load
   useEffect(() => {
@@ -39,6 +39,7 @@ export default function DimensionsCatalogPage() {
     const internalParam = searchParams.get("internal")
     const heightParam = searchParams.get("height")
     
+    if (externalParam || internalParam || heightParam) fromLink.current = true
     if (externalParam) {
       setExternal(externalParam)
     }
@@ -50,7 +51,27 @@ export default function DimensionsCatalogPage() {
     }
   }, [searchParams])
 
-  // Fetch products only when search is triggered
+  // All filters' sizes, loaded once (the catalogue is small) and compared as numbers.
+  const allProductsCache = useRef<Product[] | null>(null)
+  const [matchInfo, setMatchInfo] = useState<Map<number, DimensionMatch<Product>>>(new Map())
+  const [allMatches, setAllMatches] = useState<Product[]>([])
+
+  const loadAllProducts = async (): Promise<Product[]> => {
+    if (allProductsCache.current) return allProductsCache.current
+    const rows: Product[] = []
+    for (let from = 0; ; from += 1000) {
+      const { data, error } = await supabase.from("products").select("*").order("ALSAFA").range(from, from + 999)
+      if (error) {
+        console.error("Error fetching products:", error)
+        break
+      }
+      rows.push(...(data || []))
+      if (!data || data.length < 1000) break
+    }
+    allProductsCache.current = rows
+    return rows
+  }
+
   const fetchProducts = async () => {
     if (!external && !internal && !height) {
       return
@@ -58,44 +79,19 @@ export default function DimensionsCatalogPage() {
 
     setLoading(true)
     setHasSearched(true)
+    setCurrentPage(1)
 
-    let query = supabase.from("products").select("*", { count: "exact" })
-
-    // Build dimension filters - dimensions are stored as strings in the database
-    if (external) {
-      query = query.ilike('Ext', `%${external}%`)
-    }
-    
-    if (internal) {
-      query = query.ilike('Int', `%${internal}%`)
-    }
-    
-    if (height) {
-      query = query.ilike('H', `%${height}%`)
-    }
-
-    // Apply pagination
-    const from = (currentPage - 1) * ITEMS_PER_PAGE
-    const to = from + ITEMS_PER_PAGE - 1
-    query = query.range(from, to)
-
-    const { data, error, count } = await query
-
-    console.log("Dimensions search query:", { external, internal, height })
-    console.log("Found products:", data?.length || 0, "out of", count || 0)
-
-    if (error) {
-      console.error("Error fetching products:", error)
-    } else {
-      setProducts(data || [])
-      setTotalCount(count || 0)
-    }
-
+    const all = await loadAllProducts()
+    const matches = matchDimensions(all, { Ext: external, Int: internal, H: height })
+    setMatchInfo(new Map(matches.filter((m) => m.item.id).map((m) => [m.item.id!, m])))
+    setAllMatches(matches.map((m) => m.item))
     setLoading(false)
   }
 
+  const totalCount = allMatches.length
+  const products = allMatches.slice((currentPage - 1) * ITEMS_PER_PAGE, currentPage * ITEMS_PER_PAGE)
+
   const handleSearch = () => {
-    setCurrentPage(1)
     fetchProducts()
   }
 
@@ -104,40 +100,21 @@ export default function DimensionsCatalogPage() {
     setInternal("")
     setHeight("")
     setCurrentPage(1)
-    setProducts([])
+    setAllMatches([])
+    setMatchInfo(new Map())
     setHasSearched(false)
   }
 
   const totalPages = Math.ceil(totalCount / ITEMS_PER_PAGE)
 
-  // Function to find which dimension field contains the search term
-  const findMatchingDimension = (product: Product, searchTerm: string) => {
-    if (!searchTerm) return null
-    
-    const dimensionFields = [
-      { key: 'Ext', value: product.Ext, label: t.externalDiameter },
-      { key: 'Int', value: product.Int, label: t.internalDiameter },
-      { key: 'H', value: product.H, label: t.height },
-    ]
-
-    for (const field of dimensionFields) {
-      if (field.value && field.value.toLowerCase().includes(searchTerm.toLowerCase())) {
-        return { field: field.key, value: field.value, label: field.label }
-      }
-    }
-    return null
-  }
-
-  // Trigger search when page changes
-  useEffect(() => {
-    if (hasSearched && currentPage > 1) {
-      fetchProducts()
-    }
-  }, [currentPage])
+  const dimensionLabel = (key: string) =>
+    key === "Ext" ? t.externalDiameter : key === "Int" ? t.internalDiameter : t.height
 
   // Auto-search when URL parameters are present
   useEffect(() => {
-    if ((external || internal || height) && !hasSearched) {
+    // Only when the page was opened with dimensions in the link, not while the user is typing.
+    if (fromLink.current && (external || internal || height) && !hasSearched) {
+      fromLink.current = false
       fetchProducts()
     }
   }, [external, internal, height])
@@ -215,7 +192,7 @@ export default function DimensionsCatalogPage() {
                       className="h-12 px-6 rounded-xl border-2 border-green-200 hover:border-green-300"
                     >
                       <Filter className="h-5 w-5 mr-2" />
-                      Filtres Avancés
+                      {t.advancedFilters}
                     </Button>
                   </motion.div>
 
@@ -306,7 +283,7 @@ export default function DimensionsCatalogPage() {
                 className="bg-gradient-to-r from-green-500 to-green-600 hover:from-green-600 hover:to-green-700 text-white font-semibold px-8 py-4 rounded-xl shadow-lg hover:shadow-xl transition-all duration-300"
               >
                 <Zap className="h-5 w-5 mr-2" />
-                Commencer la Recherche
+                {t.startSearch}
               </Button>
             </motion.div>
           </motion.div>
@@ -416,7 +393,7 @@ export default function DimensionsCatalogPage() {
                 <AnimatePresence>
                   {products.map((product, index) => {
                     const showAdditionalRefs = external || internal || height
-                    const matchingDimension = findMatchingDimension(product, external || internal || height || "")
+                    const match = product.id ? matchInfo.get(product.id) : undefined
 
                     return (
                       <motion.div
@@ -436,10 +413,16 @@ export default function DimensionsCatalogPage() {
                               </CardTitle>
                               {showAdditionalRefs && (
                                 <div className="flex flex-wrap gap-1 mt-2">
-                                  {matchingDimension && (
-                                    <Badge variant="default" className="text-xs bg-green-100 text-green-800 border-green-200 font-semibold">
-                                      {matchingDimension.label}: {matchingDimension.value}
-                                    </Badge>
+                                  {match?.fields.map((f) =>
+                                    f.diff === 0 ? (
+                                      <Badge key={f.key} variant="default" className="text-xs bg-green-100 text-green-800 border-green-200 font-semibold">
+                                        {dimensionLabel(f.key)}: {f.found}
+                                      </Badge>
+                                    ) : (
+                                      <Badge key={f.key} variant="default" className="text-xs bg-amber-100 text-amber-800 border-amber-300 font-semibold">
+                                        {t.closeMatch} · {dimensionLabel(f.key)}: {f.found} ({f.searched})
+                                      </Badge>
+                                    ),
                                   )}
                                   {product.REF_ORG && (
                                     <Badge variant="secondary" className="text-xs bg-orange-100 text-orange-700">

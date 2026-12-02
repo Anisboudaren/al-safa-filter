@@ -52,8 +52,8 @@ function CorrespondenceFilterContent() {
 
     const result = await searchProductByReference(supabase, competitorRef)
     setSearchResult(result)
-    setProducts(result.status === "found" ? [result.product] : [])
-    setTotalCount(result.status === "found" ? 1 : 0)
+    setProducts(result.status === "found" ? result.matches.map((m) => m.product) : [])
+    setTotalCount(result.status === "found" ? result.matches.length : 0)
     setLoading(false)
   }
 
@@ -129,7 +129,7 @@ function CorrespondenceFilterContent() {
                       className="h-12 px-6 rounded-xl border-2 border-orange-200 hover:border-orange-300"
                     >
                       <Filter className="h-5 w-5 mr-2" />
-                      Filtres Avancés
+                      {t.advancedFilters}
                     </Button>
                   </motion.div>
 
@@ -220,7 +220,7 @@ function CorrespondenceFilterContent() {
                 className="bg-gradient-to-r from-orange-500 to-orange-600 hover:from-orange-600 hover:to-orange-700 text-white font-semibold px-8 py-4 rounded-xl shadow-lg hover:shadow-xl transition-all duration-300"
               >
                 <Zap className="h-5 w-5 mr-2" />
-                Commencer la Recherche
+                {t.startSearch}
               </Button>
             </motion.div>
           </motion.div>

@@ -5,6 +5,8 @@ import './globals.css'
 import { LanguageProvider } from '@/components/language-provider'
 import { FacebookPageViewTracker } from '@/components/FacebookPageView.tsx'
 import { FontWrapper } from '@/components/font-wrapper'
+import { NavigationProgress } from '@/components/navigation-progress'
+import { Suspense } from 'react'
 
 const inter = Inter({ 
   subsets: ['latin'],
@@ -87,6 +89,9 @@ export default function RootLayout({
             cairoClass={cairo.className}
           >
             <FacebookPageViewTracker />
+            <Suspense fallback={null}>
+              <NavigationProgress />
+            </Suspense>
             {children}
           </FontWrapper>
         </LanguageProvider>

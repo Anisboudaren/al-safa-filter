@@ -57,3 +57,25 @@ export async function GET(
     },
   })
 }
+
+// HEAD lets pages check whether a file exists before showing a link to it (no file is opened).
+export async function HEAD(
+  _request: NextRequest,
+  { params }: { params: Promise<{ path: string[] }> },
+) {
+  const { path: segments } = await params
+  const relative = segments.join("/")
+  const contentType = CONTENT_TYPES[path.extname(relative).toLowerCase()]
+  const full = contentType ? resolveMediaPath(relative) : null
+  if (!full) return new NextResponse(null, { status: 404 })
+  try {
+    const stat = await fs.stat(full)
+    if (!stat.isFile()) return new NextResponse(null, { status: 404 })
+    return new NextResponse(null, {
+      status: 200,
+      headers: { "Content-Type": contentType, "Content-Length": String(stat.size), "Cache-Control": "public, max-age=300" },
+    })
+  } catch {
+    return new NextResponse(null, { status: 404 })
+  }
+}

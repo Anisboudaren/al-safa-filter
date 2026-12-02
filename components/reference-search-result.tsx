@@ -9,6 +9,7 @@ import { ProductImage } from "@/components/ProductImage"
 import { ReferenceSearchHelp } from "@/components/reference-search-help"
 import { useTranslation } from "@/components/language-provider"
 import type { ReferenceSearchResult } from "@/lib/reference-search"
+import type { Product } from "@/lib/supabase"
 
 interface ReferenceSearchResultDisplayProps {
   loading: boolean
@@ -52,23 +53,35 @@ export function ReferenceSearchResultDisplay({
     return null
   }
 
-  const { product, matchedVia } = result
-  const matchedLabel =
-    matchedVia.source === "extra"
-      ? `${matchedVia.field}: ${matchedVia.value}`
-      : `${matchedVia.field}: ${matchedVia.value}`
+  const matches = result.matches?.length ? result.matches : [{ product: result.product, matchedVia: result.matchedVia }]
+  const single = matches.length === 1
+  const label = (m: (typeof matches)[number]) => `${m.matchedVia.field}: ${m.matchedVia.value}`
 
   return (
-    <div className="max-w-md mx-auto">
+    <div className={single ? "max-w-md mx-auto" : "max-w-6xl mx-auto"}>
       <div className="flex items-center justify-center gap-2 mb-4 text-green-700">
         <CheckCircle className="h-5 w-5" />
         <p className="text-sm font-medium">
-          {t.referenceSearchMatchedVia.replace("{reference}", matchedLabel)}
+          {single
+            ? t.referenceSearchMatchedVia.replace("{reference}", label(matches[0]))
+            : `${matches.length} ${t.matchesFound}`}
         </p>
       </div>
 
+      <div className={single ? "" : "grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4"}>
+        {matches.map((m) => (
+          <ReferenceMatchCard key={m.product.id ?? m.product.ALSAFA} product={m.product} matchedLabel={label(m)} />
+        ))}
+      </div>
+    </div>
+  )
+}
+
+function ReferenceMatchCard({ product, matchedLabel }: { product: Product; matchedLabel: string }) {
+  const t = useTranslation()
+  return (
       <Link href={`/product/${encodeURIComponent(product.ALSAFA || "unknown")}`}>
-        <Card className="hover:shadow-lg transition-shadow cursor-pointer">
+        <Card className="hover:shadow-lg transition-shadow cursor-pointer h-full">
           <CardHeader className="pb-3">
             <CardTitle className="text-lg font-semibold text-gray-900">
               {product.ALSAFA || t.catalogUnknownProduct}
@@ -110,6 +123,5 @@ export function ReferenceSearchResultDisplay({
           </CardContent>
         </Card>
       </Link>
-    </div>
   )
 }

@@ -1,6 +1,7 @@
 "use client"
 
 import type React from "react"
+import { startNavigationProgress } from "@/components/navigation-progress"
 
 import { useState, useEffect } from "react"
 import { useParams, useRouter } from "next/navigation"
@@ -79,7 +80,7 @@ export default function ProductDetailPage() {
           logo: "/ALSAFA LOGO.png",
           phone: "0555046890",
           email: "contact@elitifakfilters.com",
-          website: "https://devlly.net/alsafa",
+          website: "https://alsafafilters.com",
           address: "Algérie"
         }
       })
@@ -200,7 +201,7 @@ export default function ProductDetailPage() {
                 Retour au catalogue
               </Button>
               <Button
-                onClick={() => router.push("/catalog")}
+                onClick={() => { startNavigationProgress(); router.push("/catalog") }}
                 className="px-6 py-3 bg-gradient-to-r from-orange-500 to-orange-600 hover:from-orange-600 hover:to-orange-700 text-white rounded-xl shadow-lg hover:shadow-xl"
               >
                 Voir le catalogue

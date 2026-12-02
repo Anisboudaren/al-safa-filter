@@ -1,6 +1,8 @@
 "use client"
 
 import { useState, useEffect } from "react"
+import { useRouter } from "next/navigation"
+import { startNavigationProgress } from "@/components/navigation-progress"
 import { Search, Car, Ruler, RefreshCw, Star, Phone, Mail, ChevronRight, Filter, ArrowRight, CheckCircle, Shield, Zap, Award, Users, Clock, MapPin, Package } from "lucide-react"
 import { Button } from "@/components/ui/button"
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
@@ -11,8 +13,14 @@ import MobileHeader from "@/components/mobile-header"
 import { SharedFooter } from "@/components/shared-footer"
 import { motion, useScroll, useTransform, useInView } from "framer-motion"
 import { useTranslation } from "@/components/language-provider"
-import vehicleData from "@/lib/vehicle-data.json"
+import { supabase } from "@/lib/supabase"
 export default function HomePage() {
+  const router = useRouter()
+  const goTo = (url: string) => {
+    startNavigationProgress()
+    router.push(url)
+  }
+
   const [filterType, setFilterType] = useState("vehicle")
   const [searchTerm, setSearchTerm] = useState("")
   const [dimensions, setDimensions] = useState({
@@ -39,14 +47,38 @@ export default function HomePage() {
     { name: "Zotye", logo: "/brands of cars/zotye.webp" },
   ]
 
-  // Update available models when brand changes
+  // Brands and models come from the same database as the vehicle search page.
+  const [homeBrands, setHomeBrands] = useState<{ name: string; display_name: string }[]>([])
   useEffect(() => {
-    if (vehicleBrand && vehicleData[vehicleBrand as keyof typeof vehicleData]) {
-      setAvailableModels(vehicleData[vehicleBrand as keyof typeof vehicleData].models)
-      // Reset model when brand changes
-      setVehicleModel("")
-    } else {
-      setAvailableModels([])
+    supabase
+      .from("brands")
+      .select("name, display_name")
+      .order("display_name")
+      .then(({ data }) => setHomeBrands(data || []))
+  }, [])
+
+  useEffect(() => {
+    setVehicleModel("")
+    setAvailableModels([])
+    if (!vehicleBrand) return
+    let cancelled = false
+    const load = async () => {
+      const names = new Set<string>()
+      for (let from = 0; ; from += 1000) {
+        const { data, error } = await supabase
+          .from("vehicles")
+          .select("model_name, engines!inner(brands!inner(name))")
+          .eq("engines.brands.name", vehicleBrand)
+          .range(from, from + 999)
+        if (error || !data) break
+        data.forEach((v) => v.model_name && names.add(v.model_name))
+        if (data.length < 1000) break
+      }
+      if (!cancelled) setAvailableModels(Array.from(names).sort((a, b) => a.localeCompare(b)))
+    }
+    load()
+    return () => {
+      cancelled = true
     }
   }, [vehicleBrand])
 
@@ -113,7 +145,7 @@ export default function HomePage() {
     
     // Navigate to appropriate page with search params
     const finalUrl = searchParams.toString() ? `${targetUrl}?${searchParams.toString()}` : targetUrl
-    window.location.href = finalUrl
+    goTo(finalUrl)
   }
 
   return (
@@ -209,7 +241,7 @@ export default function HomePage() {
                   size="lg"
                   variant="outline"
                   className="border-white/30 text-primary border-primary hover:bg-white/10 font-semibold px-8 py-4 rounded-xl backdrop-blur-sm"
-                  onClick={() => window.location.href = '/catalog'}
+                  onClick={() => goTo('/catalog')}
                 >
                   {t.viewCatalog}
                 </Button>
@@ -356,7 +388,7 @@ export default function HomePage() {
             <Button
               size="lg"
               className="bg-gradient-to-r from-orange-500 to-orange-600 hover:from-orange-600 hover:to-orange-700 text-white font-semibold px-8 py-4 rounded-xl shadow-lg hover:shadow-xl transition-all duration-300"
-              onClick={() => window.location.href = '/a-propos'}
+              onClick={() => goTo('/a-propos')}
             >
               {t.discoverOurStory}
               <ArrowRight className="ml-2 h-5 w-5" />
@@ -454,7 +486,7 @@ export default function HomePage() {
             <Button
               size="lg"
               className="bg-gradient-to-r from-orange-500 to-orange-600 hover:from-orange-600 hover:to-orange-700 text-white font-semibold px-8 py-4 rounded-xl shadow-lg hover:shadow-xl transition-all duration-300"
-              onClick={() => window.location.href = '/a-propos'}
+              onClick={() => goTo('/a-propos')}
             >
               {t.learnMoreCertifications}
               <ArrowRight className="ml-2 h-5 w-5" />
@@ -527,19 +559,21 @@ export default function HomePage() {
                     <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                       <Select value={vehicleBrand} onValueChange={setVehicleBrand}>
                         <SelectTrigger className="h-12 rounded-xl">
-                          <SelectValue placeholder={t.vehicleBrand} />
+                          <SelectValue placeholder={t.vehicleBrand}>
+                            {vehicleBrand ? homeBrands.find((b) => b.name === vehicleBrand)?.display_name || vehicleBrand : undefined}
+                          </SelectValue>
                         </SelectTrigger>
                         <SelectContent>
-                          {Object.keys(vehicleData).map((brand) => (
-                            <SelectItem key={brand} value={brand}>
-                              {brand}
+                          {homeBrands.map((brand) => (
+                            <SelectItem key={brand.name} value={brand.name}>
+                              {brand.display_name || brand.name}
                             </SelectItem>
                           ))}
                         </SelectContent>
                       </Select>
-                      <Select value={vehicleModel} onValueChange={setVehicleModel}>
+                      <Select value={vehicleModel} onValueChange={setVehicleModel} disabled={!vehicleBrand}>
                         <SelectTrigger className="h-12 rounded-xl">
-                          <SelectValue placeholder={t.vehicleModel} />
+                          <SelectValue placeholder={t.vehicleModel}>{vehicleModel || undefined}</SelectValue>
                         </SelectTrigger>
                         <SelectContent>
                           {availableModels.map((model) => (
@@ -698,6 +732,7 @@ export default function HomePage() {
                 viewport={{ once: true }}
                 whileHover={{ y: -8, scale: 1.05 }}
                 className="group"
+                onClick={() => goTo(`/filter/vehicle?brand=${encodeURIComponent(brand.name)}`)}
               >
                 <Card className="hover:shadow-2xl transition-all duration-300 cursor-pointer border-0 bg-gradient-to-br from-gray-800 to-gray-900 group-hover:from-orange-600 group-hover:to-orange-700">
                   <CardContent className="p-6 text-center">
@@ -730,7 +765,7 @@ export default function HomePage() {
             <Button
               size="lg"
               className="bg-gradient-to-r from-orange-500 to-orange-600 hover:from-orange-600 hover:to-orange-700 text-white font-semibold px-12 py-4 rounded-xl shadow-lg hover:shadow-xl transition-all duration-300"
-              onClick={() => window.location.href = '/catalog'}
+              onClick={() => goTo('/catalog')}
             >
               {t.seeAllFilters}
               <ArrowRight className="ml-2 h-5 w-5" />
@@ -820,7 +855,7 @@ export default function HomePage() {
               <Button
                 size="lg"
                 className="bg-white text-orange-600 hover:bg-orange-50 font-semibold px-8 py-4 rounded-xl shadow-lg hover:shadow-xl transition-all duration-300"
-                onClick={() => window.location.href = '/catalog'}
+                onClick={() => goTo('/catalog')}
               >
                 {t.startNow}
                 <ArrowRight className="ml-2 h-5 w-5" />
